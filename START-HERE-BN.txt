@@ -1,0 +1,15 @@
+পুরাতন বাজার — Supabase সংযোগ
+
+১) ZIP Extract করুন।
+২) Termux-এ project ফোল্ডারে যান।
+৩) npm install
+৪) npm run dev -- --host 0.0.0.0
+৫) Termux যে Local URL দেখাবে সেটি ফোনের Chrome-এ খুলুন।
+
+Supabase Authentication URL Configuration:
+Site URL: http://localhost:5173
+Redirect URLs: http://localhost:5173/**
+
+নোট: ফোনে Termux চালানোর সময় Vite সাধারণত http://localhost:5173 দেখাবে।
+Supabase URL এবং publishable key .env ফাইলে আগে থেকেই বসানো আছে।
+কোনো service_role বা secret key frontend-এ ব্যবহার করবেন না।
