@@ -3,6 +3,7 @@ import { ArrowLeft, CheckCircle2, ImagePlus } from 'lucide-react';
 import { DIVISIONS } from '@/lib/types';
 import { fetchCategories, postAd } from '@/lib/queries';
 import type { Category } from '@/lib/types';
+import { supabase } from '@/lib/supabase';
 
 interface Props {
   navigate: (v: { page: 'ads' } | { page: 'detail'; adId: string } | { page: 'home' }) => void;
@@ -29,12 +30,31 @@ export default function PostAdPage({ navigate, userId }: Props) {
     image_url: '',
   });
 
+  const [selectedImage, setSelectedImage] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState("");
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => setError('ক্যাটাগরি লোড করা যায়নি।'));
   }, []);
 
   function set<K extends keyof typeof form>(key: K, value: (typeof form)[K]) {
     setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("শুধু ছবি নির্বাচন করুন।");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError("ছবির সাইজ ৫ MB-এর কম হতে হবে।");
+      return;
+    }
+    setSelectedImage(file);
+    setImagePreview(URL.createObjectURL(file));
+    set("image_url", "");
+    setError(null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -55,7 +75,7 @@ export default function PostAdPage({ navigate, userId }: Props) {
       return;
     }
     const imageValue = form.image_url.trim();
-    if (imageValue) {
+    if (imageValue && !selectedImage) {
       try {
         const parsed = new URL(imageValue);
         if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error('Invalid protocol');
@@ -67,7 +87,15 @@ export default function PostAdPage({ navigate, userId }: Props) {
 
     setSubmitting(true);
     try {
-      const img = imageValue;
+        let img = imageValue;
+        if (selectedImage) {
+          const ext = selectedImage.name.split(".").pop()?.toLowerCase() || "jpg";
+          const filePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+          const { error: uploadError } = await supabase.storage.from("ad-images").upload(filePath, selectedImage, { contentType: selectedImage.type, upsert: false });
+          if (uploadError) throw uploadError;
+          const { data } = supabase.storage.from("ad-images").getPublicUrl(filePath);
+          img = data.publicUrl;
+        }
       const ad = await postAd({
         user_id: userId,
         title: form.title.trim(),
@@ -239,23 +267,23 @@ export default function PostAdPage({ navigate, userId }: Props) {
             <label className={labelCls}>
               <span className="flex items-center gap-1.5">
                 <ImagePlus size={15} />
-                ছবির লিংক (ঐচ্ছিক)
+                  ছবি নির্বাচন করুন (Gallery থেকে)
               </span>
             </label>
-            <input
-              value={form.image_url}
-              onChange={(e) => set('image_url', e.target.value)}
-              placeholder="https://..."
-              className={inputCls}
-            />
-            {form.image_url.trim() && (
-              <img
-                src={form.image_url.trim()}
-                alt="প্রিভিউ"
-                className="mt-2 w-32 h-24 object-cover rounded-lg border border-neutral-200"
-                onError={(e) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className={inputCls}
               />
-            )}
+              <p className="text-xs text-neutral-500 mt-1">সর্বোচ্চ ৫ MB সাইজের ছবি নির্বাচন করুন।</p>
+              {imagePreview && (
+                <img
+                  src={imagePreview}
+                  alt="নির্বাচিত ছবির প্রিভিউ"
+                  className="mt-2 w-32 h-24 object-cover rounded-lg border border-neutral-200"
+                />
+              )}
           </div>
 
           <div className="border-t border-neutral-100 pt-4">
